@@ -38,3 +38,6 @@ python tools/stock_brief.py --force
 数据来自 TradingView（价格可能延迟约 15 分钟）、Yahoo Finance 和 Google News 的 RSS。中文是机器翻译；"原因"按新闻关键词和大盘对比自动归类，是推断，不保证正确。
 
 **仅供学习，不构成投资建议。**
+
+### 接力定时器（2026-12-02 加入）
+GitHub 自己的定时触发（cron）2026-11-27 起常晚 5–13 小时、有时完全不触发，但「Run workflow」都是马上跑。所以 `.github/workflows/relay.yml` 一直接力：每一棒跑约 5 小时 40 分，每分钟看 `.github/relay.py` 的 `SCHEDULE`，到时间、而且那个工作流还没跑过，就用内建的 GITHUB_TOKEN 按它的 Run workflow（带 `source=timer`，工作流把它当成排程，不会像手动那样强制发送）；结束前按自己的 Run workflow 交棒。原本的 cron 保留当后备；relay.yml 的 cron（每 4 小时）只在接力断掉时重新起跑。不用外部服务、不用个人 token（用户不要 cron-job.org）。改排程时间要改 `SCHEDULE`（时区写在每一行，美股相关的用美东）。本机看会做什么：`python .github/relay.py --dry-run`。Actions 页面「接力定时器」应该一直有一个在跑；如果没有，按它的 Run workflow 重新起跑。

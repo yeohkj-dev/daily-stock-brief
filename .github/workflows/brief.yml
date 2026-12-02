@@ -9,6 +9,10 @@ on:
     - cron: "45 20,21 * * 1-5"   # 收盘版
   workflow_dispatch:
     inputs:
+      source:
+        description: "谁启动的（timer = 外部定时器，按排程规则；留空 = 手动，强制出一版）"
+        required: false
+        default: ""
       mode:
         description: "版本（留空 = 按美东时间自动判断）"
         required: false
@@ -39,7 +43,8 @@ jobs:
       - name: 生成简报
         run: |
           ARGS=""
-          if [ "${{ github.event_name }}" = "workflow_dispatch" ]; then
+          # 外部定时器（cron-job.org，source=timer）和 GitHub 排程一样：按美东时间判断、同一版只出一次
+          if [ "${{ github.event_name }}" = "workflow_dispatch" ] && [ "${{ inputs.source }}" != "timer" ]; then
             ARGS="--force"
             if [ -n "${{ inputs.mode }}" ]; then ARGS="$ARGS --mode ${{ inputs.mode }}"; fi
           fi
