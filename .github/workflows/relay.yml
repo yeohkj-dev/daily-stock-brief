@@ -7,6 +7,9 @@ on:
   schedule:
     - cron: "17 */4 * * *"
   workflow_dispatch:
+  push:                   # 改了接力的程序或时间表推上来时，马上起跑（不用登录按按钮）
+    branches: [main]
+    paths: [".github/relay.py", ".github/workflows/relay.yml"]
 
 permissions:
   actions: write          # 按 Run workflow 用
