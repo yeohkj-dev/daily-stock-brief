@@ -27,6 +27,12 @@ GitHub 的排程常常晚 10–60 分钟。周末和美股休市日会自动跳�
 - **改股票清单**：编辑 `watchlist.txt`（一行一个代号），按 Commit。
 - **改门槛 / 新闻数量**：编辑 `config.yml`。
 - **马上跑一次**：Actions → 观察清单简报 → Run workflow（可选盘前版或收盘版）。
+- **没有自动更新时（手动补跑）**：
+  1. 打开 https://github.com/yeohkj-dev/daily-stock-brief/actions ，左边点「观察清单简报」
+  2. 按 Run workflow ▾ →「谁启动的」**留空**；「版本」选 close（收盘版）或 premarket（盘前版），留空 = 按美东时间自动判断
+  3. 按绿色 Run workflow，约 3–5 分钟变绿；再等 1–2 分钟刷新网站
+  4. Telegram 只发收盘版，同一天只发一次，手动跑不会重复
+  5. 手机 GitHub App 没有这个按钮：用手机浏览器开 github.com（找不到就切「桌面版网站」）
 - **休市日**：`tools/stock_brief.py` 里的 `HOLIDAYS`，每年底补下一年。
 
 ## 在自己电脑上跑
