@@ -39,8 +39,10 @@ def main():
     if not token or not chat:
         print("没有设置 TELEGRAM_BOT_TOKEN / TELEGRAM_CHAT_ID，跳过发送")
         return 0
-    data = urllib.parse.urlencode({"chat_id": chat, "text": text, "parse_mode": "HTML",
-                                   "disable_web_page_preview": "true"}).encode()
+    msg = {"chat_id": chat, "text": text, "parse_mode": "HTML", "disable_web_page_preview": "true"}
+    if brief.get("buttons"):          # 信息下面的按钮（完整报告、每日报告）
+        msg["reply_markup"] = json.dumps({"inline_keyboard": brief["buttons"]}, ensure_ascii=False)
+    data = urllib.parse.urlencode(msg).encode()
     try:
         r = json.load(urllib.request.urlopen(f"https://api.telegram.org/bot{token}/sendMessage", data=data, timeout=30))
     except urllib.error.HTTPError as e:

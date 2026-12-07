@@ -709,59 +709,105 @@ SITE = "https://yeohkj-dev.github.io/daily-stock-brief/"
 NL = chr(10)
 
 
+SEP = "┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄"
+TV_CHART = "https://www.tradingview.com/chart/?symbol="
+JLAW = "https://yeohkj-dev.github.io/jlaw-daily-report/"
+# Telegram 信息下面的按钮（telegram_send.py 读 JSON 的 buttons）
+BUTTONS = [[{"text": "📰 完整报告", "url": SITE}, {"text": "📊 每日报告", "url": JLAW}]]
+STAGE_DOT = {1: "⚪", 2: "🟢", 3: "🟡", 4: "🔴"}
+
+
 def telegram_text(mode, et_now, syms, quotes, bench, expl, checks, news_chk, cfg):
-    """Telegram 简报（HTML 格式，4096 字以内）。"""
+    """Telegram 简报（HTML 格式，4096 字以内）。2026-12-07 改版：结论在最上面、分隔线、
+    新闻截短、大涨大跌超过 5 只其余收进「点开」、链接改成信息下面的按钮（和 jlaw 早报同一风格）。"""
     T = lambda x: html.escape(str(x), quote=False)
-    p = lambda x: "—" if x is None else f"{x:+.1f}%"
     W = "一二三四五六日"
     label = "盘前版" if mode == "premarket" else "收盘版"
+    when = "盘前" if mode == "premarket" else "今日"
     th = cfg["big_move_pct"]
-    L = [f"<b>📈 观察清单 · {label}</b>",
-         f"{et_now:%Y-%m-%d}（周{W[et_now.weekday()]}）美东 {et_now:%H:%M} · 大马 {et_now.astimezone(MYT):%m-%d %H:%M}", ""]
-    L.append("<b>大盘</b> " + " · ".join(f"{s} {p(move_of(bench[s], mode))}" for s, _ in BENCH if s in bench))
-    mvs = [(s, move_of(quotes[s], mode)) for s in syms if s in quotes and move_of(quotes[s], mode) is not None]
-    if mvs:
-        L.append(f"<b>清单</b> 涨 {sum(m > 0 for _, m in mvs)} · 跌 {sum(m < 0 for _, m in mvs)} · 平均 {p(sum(m for _, m in mvs) / len(mvs))}")
-    nf = sum(checks.get(s, {}).get("level") != "ok" for s in syms)
-    L.append("🔎 数据核对：" + ("✅ 全部与 Yahoo 一致" if nf == 0 else f"⚠ {nf} 只有差异，详见网页"))
 
-    order = sorted(mvs, key=lambda x: x[1])
-    big = [(s, m) for s, m in order if abs(m) >= th]
-    L += ["", f"<b>🔥 大涨大跌（{'盘前' if mode == 'premarket' else '今日'} ±{th:g}%）：{len(big)} 只</b>"]
-    for s, m in sorted(big, key=lambda x: -abs(x[1])):
+    def p(x, dot=True):
+        if x is None:
+            return "—"
+        d = ("🟢 " if x > 0 else "🔴 " if x < 0 else "⚪ ") if dot else ""
+        return f"{d}<b>{x:+.1f}%</b>"
+
+    def tv(sym):
+        ex = (quotes.get(sym) or bench.get(sym) or {}).get("exchange") or ""
+        ex = {"NYSE ARCA": "AMEX"}.get(ex, ex)
+        url = TV_CHART + urllib.parse.quote(f"{ex}:{sym}" if ex else sym, safe=":")
+        return f'<a href="{html.escape(url)}">{T(sym)}</a>'
+
+    def short(t, n=60):
+        t = " ".join(str(t).split())
+        return t if len(t) <= n else t[:n - 1].rstrip(" ，,。.；;:：-") + "…"
+
+    def section(title, lines):
+        return ["", SEP, f"<b>{title}</b>", *lines]
+
+    mvs = [(s, move_of(quotes[s], mode)) for s in syms if s in quotes and move_of(quotes[s], mode) is not None]
+    big = sorted([(s, m) for s, m in mvs if abs(m) >= th], key=lambda x: -abs(x[1]))
+    nf = sum(checks.get(s, {}).get("level") != "ok" for s in syms)
+    qqq = move_of(bench.get("QQQ", {}), mode)
+
+    L = [f"<b>📈 观察清单 · {label}</b>",
+         f"<i>美东 {et_now:%m-%d}（周{W[et_now.weekday()]}）{et_now:%H:%M} · 马来西亚 {et_now.astimezone(MYT):%m-%d %H:%M}</i>"]
+    if mvs:   # 结论放最上面：清单整体表现 vs 纳指
+        avg = sum(m for _, m in mvs) / len(mvs)
+        up, dn = sum(m > 0 for _, m in mvs), sum(m < 0 for _, m in mvs)
+        vs = ""
+        if qqq is not None:
+            diff = avg - qqq
+            vs = f"，比 QQQ（{qqq:+.1f}%）{'强' if diff > 0 else '弱'} {abs(diff):.1f} 个百分点" if abs(diff) >= 0.3 else f"，和 QQQ（{qqq:+.1f}%）差不多"
+        L.append(f"📌 清单 {len(mvs)} 只：涨 {up} · 跌 {dn} · 平均 <b>{avg:+.1f}%</b>{vs}")
+        L.append(f"🔥 {when}大涨大跌（±{th:g}%）<b>{len(big)}</b> 只" + (f"：{'、'.join(s for s, _ in big[:6])}{'…' if len(big) > 6 else ''}" if big else ""))
+    L.append("🔎 价格核对：" + ("✅ 全部与 Yahoo 一致" if nf == 0 else f"⚠ {nf} 只有差异，详见完整报告"))
+
+    L += section("🌐 大盘", ["　".join(f"{tv(s)} {p(move_of(bench[s], mode))}" for s, _ in BENCH if s in bench)])
+
+    rows = []
+    for s, m in big:
         st = (checks.get(s) or {}).get("stage")
         x = expl.get(s) or {}
         news = [l for l in x.get("lines", []) if "link" in l]
         er = [l for l in x.get("lines", []) if "link" not in l and l["text"].startswith("📅")]
-        line = f"• <b>{T(s)}</b> {p(m)}" + (f" · Stage {st['stage']}" if st else "")
+        r = f"{p(m)} <b>{tv(s)}</b>" + (f" · {STAGE_DOT.get(st['stage'], '')} Stage {st['stage']}" if st else "")
         if news:
             n = news[0]
-            t = n["text"] if len(n["text"]) <= 60 else n["text"][:58] + "…"
-            line += NL + f"   {T(t)}（🕒 {to_et(n['when']):%m-%d %H:%M} 美东）"
+            r += NL + f'↳ <a href="{html.escape(n["link"])}">{T(short(n["text"]))}</a> <i>（{to_et(n["when"]):%m-%d %H:%M} 美东）</i>'
         elif er:
-            line += NL + f"   {T(er[0]['text'])}"
+            r += NL + f"↳ {T(er[0]['text'])}"
         else:
-            line += NL + "   没找到明确个股消息"
+            r += NL + "↳ 没找到明确个股消息"
         if x.get("ctx"):
-            line += NL + f"   <i>{T(x['ctx'].split('；')[0])}</i>"
-        L.append(line)
-    if not big:
-        L.append("没有")
+            r += NL + f"<i>{T(x['ctx'].split('；')[0])}</i>"
+        rows.append(r)
+    if not rows:
+        rows = ["没有"]
+    if len(rows) > 6:     # 前 5 只直接显示，其余收进可展开的引用框
+        rest = rows[5:]
+        rows = rows[:5] + [f"<blockquote expandable><i>其余 {len(rest)} 只（点开）</i>" + NL + (NL + NL).join(rest) + "</blockquote>"]
+    L += section(f"🔥 大涨大跌（{when} ±{th:g}%）", [(NL + NL).join(rows)])
 
-    L += ["", "<b>📊 阶段</b>"]
+    stg = []
     for k in (2, 1, 3, 4):
         ss = [s for s in syms if ((checks.get(s) or {}).get("stage") or {}).get("stage") == k]
         if ss:
-            L.append(f"{STAGE_NAME[k]}：" + "、".join(ss))
+            stg.append(f"{STAGE_DOT[k]} {STAGE_NAME[k]}：" + "、".join(tv(s) for s in ss))
     up = [s for s in syms if ((checks.get(s) or {}).get("stage") or {}).get("mid") == "上升"]
     if up:
-        L.append("中期上升趋势：" + "、".join(up))
-    L += ["", f'<a href="{SITE}">👉 完整报告（新闻、原因、日期链接）</a>', "<i>仅供学习，不构成投资建议</i>"]
+        stg.append("📈 中期上升趋势：" + "、".join(tv(s) for s in up))
+    L += section("📊 阶段（Stage）", stg or ["没有阶段数据"])
+    L += ["", "<i>规则整理，不是 AI 判断 · 新闻为机器翻译 · 仅供学习，不构成投资建议</i>"]
     text = NL.join(L)
-    if len(text) > 4000:                 # Telegram 上限 4096 字：太长就去掉每只股票的新闻细节行
-        L = [l.split(NL)[0] if l.startswith("• ") else l for l in L]
-        text = NL.join(L)
-    return text[:4090]
+    # Telegram 上限 4096 字，算的是看得到的字（链接网址和标签不算）；太长就先去掉收起部分的新闻行，再去掉全部新闻行
+    vis = lambda t: len(html.unescape(re.sub(r"<[^>]+>", "", t)))
+    if vis(text) > 4000 and "<blockquote" in text:
+        head, _, tail = text.partition("<blockquote")
+        text = head + "<blockquote" + re.sub(r"\n↳ [^\n]*", "", tail)
+    if vis(text) > 4000:
+        text = re.sub(r"\n↳ [^\n]*", "", text)
+    return text
 
 
 def write_archive_index(keep):
@@ -859,7 +905,7 @@ def main():
         tg = telegram_text(mode, et, syms, quotes, bench, expl, checks, news_chk, cfg)
         os.makedirs(os.path.join(ROOT, "telegram"), exist_ok=True)
         with open(os.path.join(ROOT, "telegram", f"{et.date()}-{mode}.json"), "w", encoding="utf-8") as f:
-            json.dump(dict(id=f"{et.date()}-{mode}", telegram_html=tg), f, ensure_ascii=False, indent=1)
+            json.dump(dict(id=f"{et.date()}-{mode}", telegram_html=tg, buttons=BUTTONS), f, ensure_ascii=False, indent=1)
         print(f"Telegram 简报已准备（{len(tg)} 字）")
     big = [f"{x['sym']} {x['move']:+.1f}%" for x in expl.values() if x and x["big"]]
     print(f"完成：docs/index.html、docs/archive/{name}；大涨大跌：{', '.join(big) or '无'}")
