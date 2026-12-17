@@ -29,7 +29,7 @@ concurrency:
 jobs:
   brief:
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 70   # 数据还没更新时最多等 40 分钟再查（stock_brief.py BRIEF_WAIT_TRIES）
     steps:
       # 永远用最新的 main（Re-run 时 GitHub 默认用旧版本，推送会被拒绝）
       - uses: actions/checkout@v4

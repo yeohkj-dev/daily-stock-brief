@@ -213,11 +213,25 @@ def last_session(et_now, mode):
     return d
 
 
+META_FILLED = {}      # 用 Yahoo 报价补了收盘的股票 → 日期
+WAITED = 0            # 重查等了几分钟
+YAHOO_LATE = []       # 等完还是「Yahoo 没有那天收盘」的股票（照发、写明没交叉核对）
+
+
 def yahoo_daily(sym):
     r = json.loads(fetch(f"https://query1.finance.yahoo.com/v8/finance/chart/{urllib.parse.quote(sym)}?range=2y&interval=1d"))
     res = r["chart"]["result"][0]
     closes = res["indicators"]["quote"][0]["close"]
     bars = [(to_et(dt.datetime.fromtimestamp(t, dt.timezone.utc)).date(), c) for t, c in zip(res["timestamp"], closes) if c]
+    # 2026-12-16：Yahoo 日线常常已有当天那一根、但收盘是空的（几小时到一天），报价（meta）却已经是那天的收盘。
+    # 收盘后（美东 16:00 以后）的报价就是那天的收盘价，补进去，仍是 Yahoo 自己的数字，可以照样和 TradingView 核对。
+    m = res.get("meta") or {}
+    mt, mp = m.get("regularMarketTime"), m.get("regularMarketPrice")
+    if mt and mp:
+        t = to_et(dt.datetime.fromtimestamp(mt, dt.timezone.utc))
+        if (t.hour, t.minute) >= (16, 0) and (not bars or t.date() > bars[-1][0]):
+            bars.append((t.date(), mp))
+            META_FILLED[sym] = str(t.date())
     return bars
 
 
@@ -271,6 +285,8 @@ def verify(syms, quotes, mode, et_now):
             notes.append("历史不足 200 天，无法判断阶段")
         if not notes:
             notes.append(f"收盘 {c1:.2f}、涨跌 {ych:+.2f}% 与 Yahoo 一致（{d1}）")
+        if META_FILLED.get(s) == str(d1):
+            notes.append(f"Yahoo 日线还没有 {d1} 的收盘，用 Yahoo 报价的收盘价核对")
         return s, dict(level=level, notes=notes, yclose=c1, ychange=ych, price_ok=price_ok, stage=st)
 
     with ThreadPoolExecutor(6) as ex:
@@ -571,8 +587,16 @@ def check_card(syms, checks, want, news_chk, missing):
     bmark = all(checks.get(s, {}).get("level") == "ok" for s, _ in BENCH)
     pok = sum(bool(checks.get(s, {}).get("price_ok")) for s in syms)
     head = ("✅ 全部通过" if not warn and not fail and bmark else "⚠ 有需要注意的地方" if not fail else "❌ 有数据对不上，请谨慎参考")
+    if YAHOO_LATE:
+        head = f"⚠ Yahoo 还没更新，{len(YAHOO_LATE)} 只只用 TradingView 的价格、没有交叉核对"
     li = [f"<li>收盘价：{pok}/{len(syms)} 只的收盘价和涨跌幅与 Yahoo Finance 一致（对照交易日 {want}，"
           f"容许误差：价格 0.5%、涨跌幅 0.3 个百分点）；大盘 ETF {'全部通过' if bmark else '有差异'}</li>"]
+    if YAHOO_LATE:
+        li.insert(0, f"<li>⚠ <b>等了 {WAITED} 分钟 Yahoo 还没有 {want} 的收盘</b>：{', '.join(YAHOO_LATE)} 的价格只用 TradingView，"
+                     "没有第二个来源核对。下面写「Yahoo 最新收盘是…」的是这个原因，不是 TradingView 价格错。</li>")
+    nm = sum(1 for s in syms if META_FILLED.get(s) == str(want))
+    if nm:
+        li.append(f"<li>Yahoo 日线还没有 {want} 的收盘的 {nm} 只，改用 Yahoo 报价的收盘价核对（同样是 Yahoo 的数字）</li>")
     for s in warn + fail:
         li.append(f"<li>{'⚠' if s in warn else '❌'} <b>{s}</b>：{e('；'.join(checks[s]['notes']))}</li>")
     nc = news_chk
@@ -608,6 +632,9 @@ def build_html(mode, now_et, syms, quotes, bench, news_map, expl, cfg, missing, 
         summ = (f'<div style="margin-top:6px">观察清单：涨 <b class="up">{up}</b> · 跌 <b class="dn">{dn}</b> · '
                 f"平均 {pc(sum(mvs) / len(mvs))} · 大涨大跌 {nb} 只</div>")
     B.append(f'<div class="card"><b>大盘{"（盘前）" if mode == "premarket" else "（今日）"}</b><br>{"".join(bl)}{summ}</div>')
+    if YAHOO_LATE:
+        B.append(f'<div class="card" style="border-left:4px solid #f59e0b;background:#fff7e6">⚠ <b>这一份的价格没有交叉核对</b>：'
+                 f'等了 {WAITED} 分钟 Yahoo 还没更新 {want} 的收盘，{len(YAHOO_LATE)} 只股票只用 TradingView 的价格。</div>')
     B.append(check_card(syms, checks, want, news_chk, missing))
 
     # 1. 动向总表
@@ -761,7 +788,8 @@ def telegram_text(mode, et_now, syms, quotes, bench, expl, checks, news_chk, cfg
             vs = f"，比 QQQ（{qqq:+.1f}%）{'强' if diff > 0 else '弱'} {abs(diff):.1f} 个百分点" if abs(diff) >= 0.3 else f"，和 QQQ（{qqq:+.1f}%）差不多"
         L.append(f"📌 清单 {len(mvs)} 只：涨 {up} · 跌 {dn} · 平均 <b>{avg:+.1f}%</b>{vs}")
         L.append(f"🔥 {when}大涨大跌（±{th:g}%）<b>{len(big)}</b> 只" + (f"：{'、'.join(s for s, _ in big[:6])}{'…' if len(big) > 6 else ''}" if big else ""))
-    L.append("🔎 价格核对：" + ("✅ 全部与 Yahoo 一致" if nf == 0 else f"⚠ {nf} 只有差异，详见完整报告"))
+    L.append("🔎 价格核对：" + (f"⚠ Yahoo 还没更新，{len(YAHOO_LATE)} 只只用 TradingView 价格、没交叉核对" if YAHOO_LATE else
+                               "✅ 全部与 Yahoo 一致" if nf == 0 else f"⚠ {nf} 只有差异，详见完整报告"))
 
     L += section("🌐 大盘", ["　".join(f"{tv(s)} {p(move_of(bench[s], mode))}" for s, _ in BENCH if s in bench)])
 
@@ -849,21 +877,40 @@ def main():
     cfg = read_config()
     syms = read_watchlist()
     print(f"模式 {mode}，{len(syms)} 只股票：{' '.join(syms)}")
-    quotes = tv_quotes(syms)
-    bench = tv_quotes([s for s, _ in BENCH])
-    missing = [s for s in syms if s not in quotes]
-    if missing:
-        print("TradingView 找不到：", missing)
-    if len(missing) > len(syms) / 2:
-        raise SystemExit("超过一半股票取不到价格，数据源可能有问题，这次不发布")
-
-    checks, want = verify(syms + [s for s, _ in BENCH], {**quotes, **bench}, mode, et)
-    for s, c in checks.items():
-        if c["level"] != "ok":
-            print(f"核对 {s} [{c['level']}]：{'；'.join(c['notes'])}")
-    nfail = sum(checks[s]["level"] == "fail" for s in syms)
-    print(f"核对：{len(syms) - nfail}/{len(syms)} 只通过（对照交易日 {want}）")
-    if nfail > len(syms) * 0.3 and not force:
+    # 核对不通过时（多半是数据还没更新）每 10 分钟重查，最多 WAIT_TRIES 次（2026-12-17 用户要求：不要因为一次没更新就整份不发）。
+    # 全部等完后：如果对不上的几乎都只是「Yahoo 还没有那天的收盘」→ 照发，页面和 Telegram 写明「只用 TradingView、没交叉核对」；
+    # 如果是 Yahoo 已更新但价格真的不一样 → 照旧不发布（网站保留上一份）。
+    global YAHOO_LATE, WAITED
+    tries = int(os.environ.get("BRIEF_WAIT_TRIES", "4"))
+    for k in range(tries + 1):
+        META_FILLED.clear()
+        quotes = tv_quotes(syms)
+        bench = tv_quotes([s for s, _ in BENCH])
+        missing = [s for s in syms if s not in quotes]
+        if missing:
+            print("TradingView 找不到：", missing)
+        checks, want = verify(syms + [s for s, _ in BENCH], {**quotes, **bench}, mode, et)
+        for s, c in checks.items():
+            if c["level"] != "ok":
+                print(f"核对 {s} [{c['level']}]：{'；'.join(c['notes'])}")
+        nfail = sum(checks[s]["level"] == "fail" for s in syms)
+        print(f"核对：{len(syms) - nfail}/{len(syms)} 只通过（对照交易日 {want}）")
+        bad = len(missing) > len(syms) / 2 or (nfail > len(syms) * 0.3 and not force)
+        if not bad:
+            break
+        if k < tries:
+            print(f"数据还对不上，10 分钟后再查（第 {k + 1}/{tries} 次重查）")
+            time.sleep(600)
+            et = to_et(dt.datetime.now(dt.timezone.utc))
+            now = dt.datetime.now(dt.timezone.utc)
+            continue
+        if len(missing) > len(syms) / 2:
+            raise SystemExit("超过一半股票取不到价格，数据源可能有问题，这次不发布")
+        late = [s for s in syms if checks[s]["level"] == "fail" and any(n.startswith("Yahoo 最新收盘") for n in checks[s]["notes"])]
+        if len(late) >= nfail * 0.8:
+            YAHOO_LATE, WAITED = late, tries * 10
+            print(f"等了 {tries * 10} 分钟 Yahoo 还没更新（{len(late)} 只），照发，写明只用 TradingView、没交叉核对")
+            break
         raise SystemExit(f"{nfail}/{len(syms)} 只股票价格核对不通过，这次不发布（网站保留上一份）")
 
     hours = cfg["news_hours"]

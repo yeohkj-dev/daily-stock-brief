@@ -47,3 +47,10 @@ python tools/stock_brief.py --force
 
 ### 接力定时器（2026-12-02 加入）
 GitHub 自己的定时触发（cron）2026-11-27 起常晚 5–13 小时、有时完全不触发，但「Run workflow」都是马上跑。所以 `.github/workflows/relay.yml` 一直接力：每一棒跑约 5 小时 40 分，每分钟看 `.github/relay.py` 的 `SCHEDULE`，到时间、而且那个工作流还没跑过，就用内建的 GITHUB_TOKEN 按它的 Run workflow（带 `source=timer`，工作流把它当成排程，不会像手动那样强制发送）；结束前按自己的 Run workflow 交棒。原本的 cron 保留当后备；relay.yml 的 cron（每 4 小时）只在接力断掉时重新起跑。不用外部服务、不用个人 token（用户不要 cron-job.org）。改排程时间要改 `SCHEDULE`（时区写在每一行，美股相关的用美东）。本机看会做什么：`python .github/relay.py --dry-run`。Actions 页面「接力定时器」应该一直有一个在跑；如果没有，按它的 Run workflow 重新起跑。
+
+### Yahoo 没更新时（2026-12-17 加入）
+2026-12-16 盘前版没发：Yahoo 日线里前一天已经有一根、但收盘是空的，程序把它丢掉，以为 Yahoo 落后一天，18 只全部「对不上」→ 不发布。现在：
+1. Yahoo 日线最新一天收盘是空的 → 用 Yahoo 报价（`meta.regularMarketPrice`，美东 16:00 以后）的收盘补上，照样和 TradingView 核对（`yahoo_daily()` / `META_FILLED`）。
+2. 核对还是不过 → 每 10 分钟重查，最多 `BRIEF_WAIT_TRIES`（预设 4）次；brief.yml 时间上限 70 分钟。
+3. 等完对不上的几乎都只是「Yahoo 最新收盘是…」→ 照发，页面和 Telegram 写明只用 TradingView、没交叉核对（`YAHOO_LATE`）。
+4. Yahoo 已更新但价格真的不同 → 照旧不发布，网站保留上一份。
