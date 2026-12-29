@@ -1,0 +1,16 @@
+{
+ "id": "2026-12-29-close",
+ "telegram_html": "<b>📈 观察清单 · 收盘版</b>\n<i>美东 12-29（周二）16:50 · 马来西亚 12-30 05:50</i>\n📌 清单 18 只：涨 5 · 跌 13 · 平均 <b>-0.8%</b>，和 QQQ（-0.6%）差不多\n🔥 今日大涨大跌（±3%）<b>1</b> 只：AAOI\n🔎 价格核对：✅ 全部与 Yahoo 一致\n\n┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n<b>🌐 大盘</b>\n<a href=\"https://www.tradingview.com/chart/?symbol=AMEX:SPY\">SPY</a> 🔴 <b>-0.3%</b>　<a href=\"https://www.tradingview.com/chart/?symbol=NASDAQ:QQQ\">QQQ</a> 🔴 <b>-0.6%</b>　<a href=\"https://www.tradingview.com/chart/?symbol=NASDAQ:SMH\">SMH</a> 🔴 <b>-1.7%</b>　<a href=\"https://www.tradingview.com/chart/?symbol=AMEX:IWM\">IWM</a> 🔴 <b>-0.2%</b>\n\n┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n<b>🔥 大涨大跌（今日 ±3%）</b>\n🔴 <b>-3.2%</b> <b><a href=\"https://www.tradingview.com/chart/?symbol=NASDAQ:AAOI\">AAOI</a></b> · 🔴 Stage 4\n↳ <a href=\"https://finance.yahoo.com/technology/ai/articles/lite-rides-strong-ai-led-141800567.html?.tsrc=rss\">LITE Rides on Strong AI-Led Optical Demand: Can It Beat AAO…</a> <i>（12-29 09:18 美东）</i>\n<i>同期 SMH -1.7%，个股多跌 1.5 个百分点 → 主要跟随大盘 / 板块</i>\n\n┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄┄\n<b>📊 阶段（Stage）</b>\n🟢 Stage 2 上升阶段：<a href=\"https://www.tradingview.com/chart/?symbol=NASDAQ:AMD\">AMD</a>、<a href=\"https://www.tradingview.com/chart/?symbol=NASDAQ:PLTR\">PLTR</a>、<a href=\"https://www.tradingview.com/chart/?symbol=NASDAQ:AAPL\">AAPL</a>、<a href=\"https://www.tradingview.com/chart/?symbol=NYSE:IBM\">IBM</a>、<a href=\"https://www.tradingview.com/chart/?symbol=NYSE:HNGE\">HNGE</a>\n⚪ Stage 1 底部整理：<a href=\"https://www.tradingview.com/chart/?symbol=NASDAQ:HOOD\">HOOD</a>\n🟡 Stage 3 顶部整理：<a href=\"https://www.tradingview.com/chart/?symbol=NASDAQ:GOOG\">GOOG</a>、<a href=\"https://www.tradingview.com/chart/?symbol=NASDAQ:LITE\">LITE</a>、<a href=\"https://www.tradingview.com/chart/?symbol=NASDAQ:AVGO\">AVGO</a>、<a href=\"https://www.tradingview.com/chart/?symbol=NASDAQ:MCHP\">MCHP</a>、<a href=\"https://www.tradingview.com/chart/?symbol=NASDAQ:INTC\">INTC</a>、<a href=\"https://www.tradingview.com/chart/?symbol=AMEX:SPMO\">SPMO</a>\n🔴 Stage 4 下跌阶段：<a href=\"https://www.tradingview.com/chart/?symbol=NASDAQ:NVDA\">NVDA</a>、<a href=\"https://www.tradingview.com/chart/?symbol=NYSE:ORCL\">ORCL</a>、<a href=\"https://www.tradingview.com/chart/?symbol=NASDAQ:RKLB\">RKLB</a>、<a href=\"https://www.tradingview.com/chart/?symbol=NASDAQ:AAOI\">AAOI</a>、<a href=\"https://www.tradingview.com/chart/?symbol=NYSE:ACHR\">ACHR</a>、<a href=\"https://www.tradingview.com/chart/?symbol=NASDAQ:ONDS\">ONDS</a>\n📈 中期上升趋势：<a href=\"https://www.tradingview.com/chart/?symbol=NASDAQ:AVGO\">AVGO</a>、<a href=\"https://www.tradingview.com/chart/?symbol=NASDAQ:PLTR\">PLTR</a>、<a href=\"https://www.tradingview.com/chart/?symbol=NYSE:IBM\">IBM</a>、<a href=\"https://www.tradingview.com/chart/?symbol=NYSE:HNGE\">HNGE</a>\n\n<i>规则整理，不是 AI 判断 · 新闻为机器翻译 · 仅供学习，不构成投资建议</i>",
+ "buttons": [
+  [
+   {
+    "text": "📰 完整报告",
+    "url": "https://yeohkj-dev.github.io/daily-stock-brief/"
+   },
+   {
+    "text": "📊 每日报告",
+    "url": "https://yeohkj-dev.github.io/jlaw-daily-report/"
+   }
+  ]
+ ]
+}
